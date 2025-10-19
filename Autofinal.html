@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>WhatsApp Sender — Single, Grup, Batch, Jadwal</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#0f172a; --muted:#94a3b8; --text:#e6f0ff;
+  --pri:#3b82f6; --ok:#22c55e; --warn:#eab308; --err:#ef4444; --bd:#1f2a44;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,Segoe UI,Roboto,Arial}
+h1,h2,h3{margin:0 0 .4rem}
+a{color:#93c5fd}
+.container{max-width:980px;margin:16px auto;padding:0 14px}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.col{flex:1 1 320px;min-width:280px}
+label{display:block;margin:.25rem 0 .35rem;color:#cbd5e1;font-weight:600}
+input,textarea,select{width:100%;background:#0b1220;border:1px solid var(--bd);border-radius:12px;color:var(--text);padding:10px 12px;outline:none}
+textarea{min-height:120px;resize:vertical}
+.small{font-size:.9rem;color:var(--muted)}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:.8rem;border:1px solid var(--bd);background:#0e1526}
+.badge.ok{background:#072814;border-color:#0d4220;color:#aaf7c6}
+.badge.warn{background:#2a2106;border-color:#3d2f08;color:#ffe08a}
+.badge.err{background:#2c0c11;border-color:#3f1118;color:#ffb4bf}
+.badge.mute{color:#9fb3d2}
+.btn{border:1px solid var(--bd);background:#111b31;color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.1)}
+.btn.ok{background:#18381f;border-color:#215e35}
+.btn.warn{background:#3e320c;border-color:#5e4b10}
+.btn.err{background:#3a1015;border-color:#5c1920}
+.kv{display:flex;gap:8px;align-items:center}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{padding:10px 14px;border:1px solid var(--bd);border-radius:12px;background:#0f172a;cursor:pointer}
+.tab.active{background:linear-gradient(135deg,#1e293b,#0b1220);border-color:#334155}
+.section{display:none}
+.section.active{display:block}
+
+.tableWrap{overflow:auto;border:1px solid var(--bd);border-radius:12px}
+table{border-collapse:collapse;min-width:640px;width:100%;background:#0b1220}
+th,td{border:1px solid #1e2a47;padding:8px 10px;text-align:left}
+th{position:sticky;top:0;background:#0e1629}
+
+.previewImg{display:inline-flex;gap:8px;align-items:center;margin-top:8px}
+.previewImg img{max-width:140px;max-height:120px;border-radius:10px;border:1px solid var(--bd)}
+
+.toast{position:fixed;right:14px;bottom:14px;background:#111827;border:1px solid var(--bd);color:#e6f0ff;padding:10px 12px;border-radius:12px;opacity:.95;z-index:9999}
+
+/* --- UX UPGRADE PACK --- */
+.modeBar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 4px}
+.toggle{display:inline-flex;align-items:center;background:#1b2233;border:1px solid #2a3550;border-radius:12px;overflow:hidden}
+.toggle button{padding:8px 12px;border:0;background:transparent;color:#cfe1ff;cursor:pointer}
+.toggle button.active{background:linear-gradient(135deg,#3b5bdb,#4dabf7)}
+.simple-hide{display:none !important}
+.getstarted .step{display:flex;justify-content:space-between;border:1px solid #273049;border-radius:12px;padding:10px;background:#121a29;margin:6px 0}
+.getstarted .step b{color:#e8f0ff}
+.sideNote{font-size:.85rem;color:#8ea3c2}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:99999}
+.modal .box{background:#111827;border:1px solid #2a3550;border-radius:14px;max-width:680px;width:92%;padding:14px}
+.modal table{min-width:100%}
+
+/* >>> FIX: kolom aksi tidak membungkus & selalu terakhir */
+.action-cell{ white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="card">
+    <h2>WA Sender — Single, Grup, Batch, Jadwal</h2>
+    <div class="row">
+      <div class="col">
+        <label>URL Server</label>
+        <div class="kv">
+          <input id="baseUrl" placeholder="http://127.0.0.1:3000" value="http://127.0.0.1:3000"/>
+          <button class="btn" id="btnHealth">Cek /health</button>
+          <span id="healthBadge" class="badge mute">-</span>
+        </div>
+        <div class="small">Simpan otomatis. Isi sesuai alamat server Termux/ngrok/cloudflare kamu.</div>
+      </div>
+      <div class="col">
+        <label>Login</label>
+        <div class="kv">
+          <button class="btn" id="btnShowQR">Lihat QR</button>
+          <input id="pairPhone" class="code" placeholder="62812xxxx (opsional pairing)"/>
+          <button class="btn" id="btnPair">Pairing</button>
+          <button class="btn warn" id="btnReset">Reset Session</button>
+        </div>
+        <div class="small">QR juga tampil di Termux. Pairing = WhatsApp > Perangkat tertaut > Tautkan via nomor.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="modeBar">
+      <div class="kv">
+        <b>Mode</b>
+        <div class="toggle" id="modeToggle">
+          <button data-mode="simple" class="active">Sederhana</button>
+          <button data-mode="pro">Pro</button>
+        </div>
+      </div>
+      <div class="sideNote">Tip: Mulai dari Sederhana (Single/Grup). Perlu Batch/Jadwal? Pindah ke mode Pro.</div>
+    </div>
+    <div id="getStarted" class="getstarted">
+      <div class="step"><span>1. Cek server & koneksi</span><span id="gsHealth" class="badge mute">mengecek…</span></div>
+      <div class="step"><span>2. Login WhatsApp (QR / Pairing)</span>
+        <span class="kv">
+          <button class="btn" id="gsQR">Lihat QR</button>
+          <button class="btn" id="gsPair">Pairing</button>
+        </span>
+      </div>
+      <div class="step"><span>3. Muat daftar grup</span>
+        <span class="kv">
+          <button class="btn" id="gsLoadGroups">Muat Grup</button>
+          <span id="gsGroups" class="badge mute">-</span>
+        </span>
+      </div>
+      <div class="step"><span>4. Tes kirim ke diri sendiri</span>
+        <span class="kv">
+          <input id="gsSelf" class="code" style="padding:6px 8px" placeholder="62812xxxxx"/>
+          <button class="btn ok" id="gsSend">Kirim Tes</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <div class="tab active" data-tab="single">Kirim Single</div>
+      <div class="tab" data-tab="groups">Kirim Grup</div>
+      <div class="tab" data-tab="batch">Kirim Batch</div>
+      <div class="tab" data-tab="schedule">Jadwal</div>
+      <div class="tab" data-tab="help">Bantuan</div>
+    </div>
+
+    <!-- SINGLE -->
+    <div id="single" class="section active">
+      <div class="row">
+        <div class="col">
+          <label>Nomor (62...)</label>
+          <input id="sNumber" placeholder="62812xxxx atau 08xxx"/>
+          <div class="small">Boleh ketik 08… → otomatis diubah ke 62…</div>
+        </div>
+        <div class="col">
+          <label>Media URL (opsional)</label>
+          <input id="sMediaUrl" placeholder="https://..."/>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col">
+          <label>Pesan</label>
+          <textarea id="sMsg">Hai 👋</textarea>
+        </div>
+        <div class="col">
+          <label>Lampiran (opsional)</label>
+          <input type="file" id="sFile"/>
+          <div id="sPreview" class="previewImg" style="display:none">
+            <img id="sPreviewImg" alt="preview"/>
+            <button class="btn err" id="sCancelFile">Batalkan Lampiran</button>
+          </div>
+          <div class="small">Jika URL & Lampiran sama-sama diisi, lampiran diprioritaskan.</div>
+        </div>
+      </div>
+      <div class="kv" style="margin-top:8px">
+        <button class="btn ok" id="btnSendSingle">Kirim Single</button>
+        <span id="sResult" class="small"></span>
+      </div>
+    </div>
+
+    <!-- GROUPS -->
+    <div id="groups" class="section">
+      <div class="kv" style="justify-content:space-between">
+        <div class="kv">
+          <button class="btn" id="btnLoadGroups">Muat Grup</button>
+          <span id="gCount" class="badge mute">0</span>
+        </div>
+        <input id="gSearch" placeholder="Cari nama grup..." style="max-width:260px"/>
+      </div>
+      <div id="groupList" class="tableWrap" style="margin:8px 0;max-height:260px;overflow:auto">
+        <table><thead><tr><th style="width:40px"></th><th>Nama Grup</th><th>ID</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="row">
+        <div class="col">
+          <label>Pesan</label>
+          <textarea id="gMsg">Halo semua 🙌</textarea>
+        </div>
+        <div class="col">
+          <label>Media URL (opsional)</label>
+          <input id="gMediaUrl" placeholder="https://..."/>
+          <label style="margin-top:10px">Lampiran (opsional)</label>
+          <input type="file" id="gFile"/>
+          <div id="gPreview" class="previewImg" style="display:none">
+            <img id="gPreviewImg" alt="preview"/>
+            <button class="btn err" id="gCancelFile">Batalkan Lampiran</button>
+          </div>
+        </div>
+      </div>
+      <div class="kv" style="margin-top:8px">
+        <input id="gDelay" class="code" style="width:120px" value="0"/><span class="small">ms delay</span>
+        <button class="btn ok" id="btnSendGroups">Kirim ke Grup Terpilih</button>
+        <span id="gResult" class="small"></span>
+      </div>
+    </div>
+
+    <!-- BATCH -->
+    <div id="batch" class="section simple-hide">
+      <div class="row">
+        <div class="col" id="tplCol">
+          <label>Pesan Massal (Template)</label>
+          <textarea id="tpl">Halo {{Nama}}, tagihan Anda Rp{{Tagihan}} jatuh tempo {{Tanggal}}.</textarea>
+          <div class="small">Placeholder {{...}} otomatis jadi kolom di tabel di bawah.</div>
+        </div>
+        <div class="col">
+          <label>Impor CSV (opsional, baris 1 = header)</label>
+          <input type="file" id="csvFile" accept=".csv"/>
+          <div class="small">Header minimal: <code>Nomor</code> (opsional <code>Pesan</code>, <code>MediaURL</code>, dan kolom sesuai placeholder).</div>
+          <label style="margin-top:10px">Lampiran umum (opsional)</label>
+          <input type="file" id="bFile"/>
+          <div id="bPreview" class="previewImg" style="display:none">
+            <img id="bPreviewImg" alt="preview"/>
+            <button class="btn err" id="bCancelFile">Batalkan Lampiran</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kv" style="margin:10px 0">
+        <button class="btn" id="btnAddCol">Tambah Kolom</button>
+        <button class="btn" id="btnAddRow">Tambah Baris</button>
+        <button class="btn" id="btnClearRows">Bersihkan</button>
+      </div>
+
+      <div class="tableWrap" id="tableWrap">
+        <table id="dynTable">
+          <thead><tr id="thRow"></tr></thead>
+          <tbody id="tbRow"></tbody>
+        </table>
+      </div>
+
+      <div class="kv" style="margin-top:12px">
+        <label>Delay</label>
+        <input id="bDelay" class="code" style="width:120px" value="0"/><span class="small">ms</span>
+        <button class="btn ok" id="btnSendBatch">Kirim Batch</button>
+        <span id="bResult" class="small"></span>
+      </div>
+    </div>
+
+    <!-- SCHEDULE -->
+    <div id="schedule" class="section simple-hide">
+      <div class="kv" style="justify-content:space-between">
+        <h3>Buat Jadwal</h3>
+        <div class="kv">Auto refresh
+          <select id="autoRefresh" class="code">
+            <option value="off">Off</option>
+            <option value="5">5 dtk</option>
+            <option value="10" selected>10 dtk</option>
+            <option value="30">30 dtk</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col"><label>Nama</label><input id="schName" value="Halo"/></div>
+        <div class="col"><label>Mode</label>
+          <select id="schMode">
+            <option value="once">Sekali</option>
+            <option value="daily">Harian</option>
+            <option value="weekly">Mingguan</option>
+            <option value="cron">Cron</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" id="schOnceRow">
+        <div class="col"><label>Mulai pada</label><input id="schAt" type="datetime-local"/></div>
+      </div>
+
+      <div class="row" id="schDailyRow" style="display:none">
+        <div class="col"><label>Jam (HH:MM)</label><input id="schTime" placeholder="08:00" value="08:00"/></div>
+      </div>
+
+      <div class="row" id="schWeeklyRow" style="display:none">
+        <div class="col"><label>Hari</label>
+          <select id="schDay">
+            <option value="0">Minggu</option><option value="1">Senin</option><option value="2">Selasa</option>
+            <option value="3">Rabu</option><option value="4">Kamis</option><option value="5">Jumat</option><option value="6">Sabtu</option>
+          </select>
+        </div>
+        <div class="col"><label>Jam (HH:MM)</label><input id="schWTime" placeholder="08:00" value="08:00"/></div>
+      </div>
+
+      <div class="row" id="schCronRow" style="display:none">
+        <div class="col"><label>Cron (menit jam * * dow)</label><input id="schCron" class="code" placeholder="30 8 * * 1-5"/></div>
+      </div>
+
+      <div class="row">
+        <div class="col"><label>Sumber Data</label>
+          <select id="schSource">
+            <option value="single">Dari tab Single</option>
+            <option value="groups">Dari tab Grup (terpilih)</option>
+            <option value="batch">Dari tab Batch (tabel)</option>
+          </select>
+        </div>
+        <div class="col"><label>Delay (ms)</label><input id="schDelay" class="code" value="0"/></div>
+        <div class="col"><label>Enabled</label>
+          <select id="schEnabled"><option value="true">Ya</option><option value="false">Tidak</option></select>
+        </div>
+      </div>
+
+      <div class="kv" style="margin-top:8px">
+        <button class="btn ok" id="btnMakeSch">Buat Jadwal</button>
+        <span id="schCreated" class="badge mute"></span>
+      </div>
+
+      <div class="kv" style="margin-top:14px;justify-content:space-between">
+        <h3>Daftar Jadwal</h3>
+        <button class="btn" id="btnReloadSch">Muat Ulang</button>
+      </div>
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr><th>Nama</th><th>Status</th><th>Progress</th><th>Last</th><th>Next</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="schBody"></tbody>
+        </table>
+      </div>
+      <div class="small">Endpoint server: GET <code>/schedules</code>. Aksi: Run now, Pause/Resume, Edit, Hapus.</div>
+    </div>
+
+    <!-- HELP -->
+    <div id="help" class="section">
+      <h3>Panduan Singkat</h3>
+      <ol>
+        <li>Isi <b>URL Server</b>, klik <b>Cek /health</b>. Jika “siap”, lanjut.</li>
+        <li>Login via <b>Lihat QR</b> (scan di WhatsApp ➜ Perangkat tertaut) atau <b>Pairing</b>.</li>
+        <li>Kirim cepat lewat tab <b>Single</b> atau <b>Grup</b>. Gunakan <b>Batch</b> untuk CSV/Tabel.</li>
+        <li>Untuk pengiriman otomatis, buka tab <b>Jadwal</b> dan pilih sumber data.</li>
+      </ol>
+      <p class="small">File gambar/video/dokumen bisa dilampirkan langsung (dikirim sebagai media, bukan link). Ukuran efektif dipengaruhi memori perangkat & batas WhatsApp.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Modal QR -->
+<div id="qrModal" class="modal">
+  <div class="box">
+    <h3 style="margin-top:0">Login dengan QR</h3>
+    <div id="qrNote" class="small" style="margin:6px 0 10px">Memuat QR…</div>
+    <div style="display:flex;justify-content:center;align-items:center">
+      <img id="qrImg" alt="QR" style="max-width:260px;max-height:260px;border:1px solid var(--bd);border-radius:12px;padding:6px;background:#0b1220;display:none"/>
+    </div>
+    <div class="kv" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="qrRefresh">Refresh</button>
+      <button class="btn" id="qrClose">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Preview (dry-run) -->
+<div id="previewModal" class="modal">
+  <div class="box">
+    <h3 style="margin-top:0">Preview pengiriman</h3>
+    <div id="pvNote" class="small" style="margin:6px 0 10px"></div>
+    <div class="tableWrap">
+      <table>
+        <thead><tr><th>Tujuan</th><th>Jenis</th><th>Pesan (ringkas)</th></tr></thead>
+        <tbody id="pvBody"></tbody>
+      </table>
+    </div>
+    <div class="kv" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="pvCancel">Batal</button>
+      <button class="btn ok" id="pvProceed">Lanjut Kirim</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== helpers ===== */
+const $=sel=>document.querySelector(sel);
+const $$=sel=>document.querySelectorAll(sel);
+const saveLS=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const loadLS=(k,def)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??def}catch{return def}};
+function toast(msg){const n=document.createElement('div');n.className='toast';n.textContent=msg;document.body.appendChild(n);setTimeout(()=>n.remove(),2500);}
+function normalizeNumber(v){if(!v)return'';const d=String(v).replace(/[^0-9]/g,'');if(!d)return'';if(d.startsWith('0'))return'62'+d.slice(1);if(d.startsWith('8'))return'62'+d;return d;}
+function base(){const u=$('#baseUrl').value.trim().replace(/\/+$/,'');return u||'http://127.0.0.1:3000';}
+async function api(m,p,b){const r=await fetch(base()+p,{method:m,headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined});if(!r.ok) throw new Error(await r.text()); return r.json();}
+
+/* label kolom aksi */
+const ACTION_LABEL = 'Aksi';
+
+/* ====== server URL persist & health ====== */
+$('#baseUrl').value = loadLS('baseUrl',$('#baseUrl').value);
+$('#baseUrl').addEventListener('change',()=>saveLS('baseUrl',$('#baseUrl').value));
+
+async function doHealth(){
+  try{
+    const j=await api('GET','/health');
+    $('#healthBadge').innerHTML = j.wa_ready ? '<span class="badge ok">siap</span>' : '<span class="badge warn">belum login</span>';
+  }catch(e){ $('#healthBadge').innerHTML='<span class="badge err">gagal</span>'; }
+}
+$('#btnHealth').onclick=doHealth;
+doHealth();
+
+/* ===== QR & Pairing & Reset ===== */
+$('#btnShowQR').onclick=async()=>{ openQRModal(); };
+$('#btnPair').onclick=async()=>{
+  const ph=normalizeNumber($('#pairPhone').value||'');
+  if(!ph){ alert('Isi nomor 62... untuk pairing'); return; }
+  try{ const j=await api('POST','/pairing?phone='+ph); alert('Kode Pairing:\n'+j.code); }catch(e){ alert('Gagal: '+e.message); }
+};
+$('#btnReset').onclick=async()=>{
+  if(!confirm('Hapus session? Kamu harus login ulang.')) return;
+  try{ await api('POST','/reset-session'); alert('Session dihapus. Restart server.js.'); }catch(e){ alert('Gagal: '+e.message); }
+};
+
+/* ====== QR Modal Logic (PNG via /qr) ====== */
+let _qrTimer=null;
+async function fetchQRImage(){
+  try{
+    const r = await fetch(base() + '/qr', { cache: 'no-store' });
+    const img = $('#qrImg'); const note = $('#qrNote');
+    if (r.status === 200){
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      img.src = url; img.style.display='block';
+      note.textContent = 'Scan QR dengan WhatsApp ➜ Perangkat tertaut.';
+    } else if (r.status === 204){
+      img.style.display='none';
+      note.innerHTML = '<span class="badge ok">Sudah login</span>';
+    } else if (r.status === 404){
+      img.style.display='none';
+      note.textContent = 'QR belum siap. Tunggu sebentar lalu refresh.';
+    } else {
+      img.style.display='none';
+      note.textContent = 'Gagal memuat QR (status ' + r.status + ').';
+    }
+  }catch(e){
+    $('#qrImg').style.display='none';
+    $('#qrNote').textContent = 'Gagal: ' + e.message;
+  }
+}
+function openQRModal(){
+  $('#qrModal').style.display='flex';
+  fetchQRImage();
+  if (_qrTimer) clearInterval(_qrTimer);
+  _qrTimer = setInterval(fetchQRImage, 4000);
+}
+function closeQRModal(){
+  if (_qrTimer) { clearInterval(_qrTimer); _qrTimer=null; }
+  $('#qrModal').style.display='none';
+}
+$('#qrRefresh').onclick=fetchQRImage;
+$('#qrClose').onclick=closeQRModal;
+
+/* ===== Mode Simple / Pro + Onboarding ===== */
+(function(){
+  const MODE_KEY='uiMode';
+  const toggle=$('#modeToggle'), btns=[...toggle.querySelectorAll('button')];
+  const sections={ batch:$('#batch'), schedule:$('#schedule') };
+  function applyMode(m){
+    btns.forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
+    const simple=(m==='simple');
+    sections.batch.classList.toggle('simple-hide',simple);
+    sections.schedule.classList.toggle('simple-hide',simple);
+    document.querySelector('.tab[data-tab="batch"]').classList.toggle('simple-hide',simple);
+    document.querySelector('.tab[data-tab="schedule"]').classList.toggle('simple-hide',simple);
+    if(simple && !$('#single').classList.contains('active') && !$('#groups').classList.contains('active')){
+      $$('.tab').forEach(x=>x.classList.remove('active')); document.querySelector('.tab[data-tab="single"]').classList.add('active');
+      $$('.section').forEach(s=>s.classList.remove('active')); $('#single').classList.add('active');
+    }
+    saveLS(MODE_KEY,m);
+  }
+  const cur=loadLS(MODE_KEY,'simple'); applyMode(cur);
+  btns.forEach(b=>b.onclick=()=>applyMode(b.dataset.mode));
+
+  async function refreshHealth(){ try{ const j=await api('GET','/health'); $('#gsHealth').innerHTML = j.wa_ready?'<span class="badge ok">siap</span>':'<span class="badge warn">belum login</span>'; }catch{ $('#gsHealth').innerHTML='<span class="badge err">gagal</span>'; } }
+  refreshHealth();
+  $('#gsQR').onclick=()=>openQRModal();
+  $('#gsPair').onclick=()=>$('#btnPair').click();
+  $('#gsLoadGroups').onclick=async()=>{ await loadGroups(); $('#gsGroups').textContent=allGroups.length?(`${allGroups.length} grup`):'0'; $('#gsGroups').className='badge '+(allGroups.length?'ok':'warn'); };
+  $('#gsSend').onclick=async()=>{ const no=normalizeNumber($('#gsSelf').value); if(!no) return toast('Isi nomor'); const r=await api('POST','/send',{nomor:no,pesan:'Tes dari WA Sender ✅'}); toast(r.ok?'Tes dikirim':'Tes gagal'); };
+})();
+
+/* ===== Tabs ===== */
+$$('.tab').forEach(t=>t.addEventListener('click',()=>{
+  $$('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active');
+  $$('.section').forEach(s=>s.classList.remove('active')); $('#'+t.dataset.tab).classList.add('active');
+}));
+
+/* ===== File previews ===== */
+async function showPreview(file, wrapSel, imgSel){
+  if(!file){ $(wrapSel).style.display='none'; return; }
+  const url=URL.createObjectURL(file);
+  $(imgSel).src=url; $(wrapSel).style.display='inline-flex';
+}
+function clearFile(inputSel, wrapSel){ const el=$(inputSel); el.value=''; $(wrapSel).style.display='none'; }
+
+/* single preview */
+$('#sFile').addEventListener('change',e=>showPreview(e.target.files[0],'#sPreview','#sPreviewImg'));
+$('#sCancelFile').onclick=()=>clearFile('#sFile','#sPreview');
+/* group preview */
+$('#gFile').addEventListener('change',e=>showPreview(e.target.files[0],'#gPreview','#gPreviewImg'));
+$('#gCancelFile').onclick=()=>clearFile('#gFile','#gPreview');
+/* batch preview */
+$('#bFile').addEventListener('change',e=>showPreview(e.target.files[0],'#bPreview','#bPreviewImg'));
+$('#bCancelFile').onclick=()=>clearFile('#bFile','#bPreview');
+
+/* ===== Single Send ===== */
+async function fileToDataURL(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});}
+$('#btnSendSingle').onclick=async()=>{
+  const nomor=normalizeNumber($('#sNumber').value);
+  if(!nomor){ toast('Nomor kosong'); return; }
+  const body={nomor,pesan:$('#sMsg').value.trim(),mediaUrl:$('#sMediaUrl').value.trim()||undefined};
+  const f=$('#sFile').files[0]; if(f){ body.mediaBase64=await fileToDataURL(f); body.mediaType=f.type; body.fileName=f.name; }
+  try{
+    const r=await api('POST','/send',body);
+    $('#sResult').textContent = r.ok?'terkirim ✅':'gagal';
+    toast(r.ok?'Terkirim':'Gagal');
+  }catch(e){ $('#sResult').textContent='gagal'; toast('Gagal: '+e.message); }
+};
+
+/* ===== Groups ===== */
+let allGroups=[];
+async function loadGroups(){
+  try{
+    const j=await api('GET','/groups');
+    allGroups=j.groups||[];
+    renderGroups(allGroups);
+    $('#gCount').textContent=allGroups.length;
+  }catch(e){ toast('Gagal muat grup'); }
+}
+function renderGroups(arr){
+  const tb=$('#groupList tbody'); tb.innerHTML='';
+  arr.forEach(g=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><input type="checkbox" data-gid="${g.id}"></td><td>${g.name||'(tanpa nama)'}</td><td class="small code">${g.id}</td>`;
+    tb.appendChild(tr);
+  });
+}
+$('#btnLoadGroups').onclick=loadGroups;
+$('#gSearch').addEventListener('input',()=>{
+  const q=$('#gSearch').value.toLowerCase();
+  const f=allGroups.filter(g=>(g.name||'').toLowerCase().includes(q));
+  renderGroups(f);
+});
+
+async function showPreviewModal(rows, kind){
+  const modal=$('#previewModal'), pvBody=$('#pvBody'), note=$('#pvNote');
+  pvBody.innerHTML='';
+  rows.slice(0,3).forEach(r=>{
+    const tujuan = r.groupId ? (r.groupId+' (grup)') : normalizeNumber(r.nomor||r.to||r.phone);
+    const jenis = r.mediaBase64 ? 'file' : (r.mediaUrl?'url':'teks');
+    const ringkas = (r.pesan||r.caption||'.').slice(0,80);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${tujuan||'-'}</td><td>${jenis}</td><td>${ringkas}</td>`;
+    pvBody.appendChild(tr);
+  });
+  note.textContent = `Menampilkan 3 contoh pertama (${rows.length} total) untuk ${kind}.`;
+  modal.style.display='flex';
+  return new Promise(resolve=>{
+    $('#pvCancel').onclick=()=>{ modal.style.display='none'; resolve(false); };
+    $('#pvProceed').onclick=()=>{ modal.style.display='none'; resolve(true); };
+  });
+}
+
+$('#btnSendGroups').onclick=async()=>{
+  const boxes=$$('#groupList input[type="checkbox"]:checked');
+  if(!boxes.length){ toast('Pilih grup dulu'); return; }
+  const body={groups:[...boxes].map(b=>b.dataset.gid), pesan:$('#gMsg').value.trim(), delay_ms:Number($('#gDelay').value||0)};
+  const fg=$('#gFile').files[0];
+  if (fg){ body.mediaBase64=await fileToDataURL(fg); body.mediaType=fg.type; body.fileName=fg.name; }
+  const rows = body.groups.map(gid=>({groupId:gid,pesan:body.pesan,mediaUrl:$('#gMediaUrl').value.trim()||undefined, mediaBase64:body.mediaBase64, mediaType:body.mediaType, fileName:body.fileName}));
+  if(!await showPreviewModal(rows,'Kirim ke Grup')) return;
+
+  try{ const r=await api('POST','/send-groups',body); $('#gResult').textContent=`sent ${r.sent}/${r.total}`; toast('Selesai: '+r.sent+'/'+r.total); }catch(e){ toast('Gagal: '+e.message); }
+};
+
+/* ===== Batch: Template -> kolom ===== */
+function parsePlaceholders(t){ const set=new Set(); (t.match(/\{\{(.*?)\}\}/g)||[]).forEach(m=>set.add(m.slice(2,-2).trim())); return [...set]; }
+let columns=['Nomor','Nama','Pesan','MediaURL']; // default
+
+// HEADER: pastikan 'Aksi' selalu terakhir
+function renderHeader(){
+  const tr = $('#thRow');
+  tr.innerHTML = '';
+  const safeCols = columns.filter(c => c && c.toLowerCase() !== 'aksi');
+  safeCols.forEach(c => {
+    const th = document.createElement('th');
+    th.textContent = c;
+    tr.appendChild(th);
+  });
+  const th = document.createElement('th');
+  th.textContent = ACTION_LABEL;
+  tr.appendChild(th);
+}
+
+// ROW BUILDER: sel aksi selalu paling kanan
+function addRow(vals={}){
+  const tr = document.createElement('tr');
+  const safeCols = columns.filter(c => c && c.toLowerCase() !== 'aksi');
+
+  safeCols.forEach(c=>{
+    const td = document.createElement('td');
+    td.innerHTML = `<input data-col="${c}" value="${vals[c] ?? ''}">`;
+    tr.appendChild(td);
+  });
+
+  const actionTd = document.createElement('td');
+  actionTd.className = 'action-cell';
+  actionTd.innerHTML = `<button class="btn err">Hapus</button>`;
+  actionTd.querySelector('button').onclick = () => tr.remove();
+  tr.appendChild(actionTd);
+
+  $('#tbRow').appendChild(tr);
+}
+
+function tableRows(){
+  const rows=[]; $$('#tbRow tr').forEach(tr=>{ const o={}; tr.querySelectorAll('input').forEach(inp=>o[inp.dataset.col]=inp.value); rows.push(o); }); return rows;
+}
+
+// SINKRONISASI kolom dengan template; rebuild body agar rapi
+function ensureColumns(){
+  const ph=parsePlaceholders($('#tpl').value);
+  const base=['Nomor','Nama','Pesan','MediaURL'];
+  const merged=[...base, ...ph].filter(Boolean).filter(c=>c.toLowerCase()!=='aksi');
+  columns=[...new Set(merged)];
+
+  const snapshot=tableRows();
+  renderHeader();
+  $('#tbRow').innerHTML='';
+  if(snapshot.length) snapshot.forEach(v=>addRow(v));
+  else addRow();
+}
+
+$('#tpl').addEventListener('input',ensureColumns);
+
+// Tambah kolom baru: selalu sisip SEBELUM sel aksi
+$('#btnAddCol').onclick=()=>{
+  let n=prompt('Nama kolom? (tanpa spasi disarankan)');
+  if(!n) return;
+  n=n.trim();
+  if(!n || n.toLowerCase()==='aksi'){ toast('Nama kolom tidak boleh "Aksi"'); return; }
+  if(columns.includes(n)){ toast('Kolom sudah ada'); return; }
+
+  columns.push(n);
+  renderHeader();
+
+  $$('#tbRow tr').forEach(tr=>{
+    const td=document.createElement('td');
+    td.innerHTML=`<input data-col="${n}">`;
+    tr.insertBefore(td, tr.lastElementChild); // PENTING: sebelum sel aksi
+  });
+};
+
+$('#btnAddRow').onclick=()=>addRow();
+$('#btnClearRows').onclick=()=>{ $('#tbRow').innerHTML=''; };
+
+ensureColumns();
+
+/* CSV import */
+$('#csvFile').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const text=await f.text();
+  const lines=text.split(/\r?\n/).filter(x=>x.trim().length);
+  if(!lines.length) return;
+  const headers=lines[0].split(',').map(x=>x.trim());
+  columns=[...new Set([...columns,...headers.filter(h=>h.toLowerCase()!=='aksi')])];
+  renderHeader();
+  for(let i=1;i<lines.length;i++){
+    const vals={}; const parts=lines[i].split(',');
+    headers.forEach((h,idx)=>vals[h]=parts[idx]||''); addRow(vals);
+  }
+  toast('CSV dimuat '+(lines.length-1)+' baris');
+});
+
+/* build batch rows */
+function fillTemplate(tpl,obj){ return tpl.replace(/\{\{(.*?)\}\}/g,(_,k)=> (obj[k.trim()] ?? '')); }
+async function buildBatchRows(){
+  const t=tableRows(), tpl=$('#tpl').value, rows=[];
+  for(const r of t){
+    const nomor=normalizeNumber(r['Nomor']||'');
+    const pesan=r['Pesan']?String(r['Pesan']):fillTemplate(tpl,r);
+    const mediaUrl=r['MediaURL']||'';
+    if(!nomor) continue;
+    rows.push({nomor, pesan, mediaUrl});
+  }
+  const commonFile=$('#bFile').files[0];
+  if(commonFile){
+    const data=await fileToDataURL(commonFile);
+    rows.forEach(row=>{ row.mediaBase64=data; row.mediaType=commonFile.type; row.fileName=commonFile.name; });
+  }
+  return rows;
+}
+
+/* Send batch with preview */
+let _sendingBatch=false;
+$('#btnSendBatch').onclick=async()=>{
+  if(_sendingBatch) return;
+  const rows=await buildBatchRows(); if(!rows.length){ toast('Tabel kosong'); return; }
+  if(!await showPreviewModal(rows,'Batch')) return;
+  _sendingBatch=true;
+  try{
+    const r=await api('POST','/send-batch',{rows,delay_ms:Number($('#bDelay').value||0)});
+    $('#bResult').textContent=`sent ${r.sent}/${r.total}`; toast('Selesai: '+r.sent+'/'+r.total);
+  }catch(e){ toast('Gagal: '+e.message); }
+  finally{ _sendingBatch=false; }
+};
+
+/* ===== Jadwal ===== */
+function switchSchMode(){
+  const m=$('#schMode').value;
+  $('#schOnceRow').style.display= m==='once'?'':'none';
+  $('#schDailyRow').style.display= m==='daily'?'':'none';
+  $('#schWeeklyRow').style.display= m==='weekly'?'':'none';
+  $('#schCronRow').style.display= m==='cron'?'':'none';
+}
+$('#schMode').addEventListener('change',switchSchMode); switchSchMode();
+(function setDefaultAt(){
+  const d=new Date(Date.now()+5*60*1000);
+  const iso=d.toISOString().slice(0,16);
+  $('#schAt').value=iso;
+})();
+
+async function rowsFromSource(){
+  const src=$('#schSource').value;
+  if(src==='single'){
+    const nomor=normalizeNumber($('#sNumber').value); if(!nomor) return [];
+    const body={nomor,pesan:$('#sMsg').value.trim(),mediaUrl:$('#sMediaUrl').value.trim()||undefined};
+    const f=$('#sFile').files[0]; if(f){ body.mediaBase64=await fileToDataURL(f); body.mediaType=f.type; body.fileName=f.name; }
+    return [body];
+  }
+  if(src==='groups'){
+    const boxes=$$('#groupList input[type="checkbox"]:checked'); if(!boxes.length) return [];
+    const fg=$('#gFile').files[0]; let data=null, mime='', fname='';
+    if(fg){ data=await fileToDataURL(fg); mime=fg.type; fname=fg.name; }
+    return [...boxes].map(b=>({groupId:b.dataset.gid, pesan:$('#gMsg').value.trim(), mediaUrl:$('#gMediaUrl').value.trim()||undefined, mediaBase64:data, mediaType:mime, fileName:fname}));
+  }
+  if(src==='batch'){
+    return await buildBatchRows();
+  }
+  return [];
+}
+
+$('#btnMakeSch').onclick=async()=>{
+  const rows=await rowsFromSource();
+  if(!rows.length){ toast('Sumber data kosong'); return; }
+  const body={
+    name:$('#schName').value||'jadwal',
+    rows, delay_ms:Number($('#schDelay').value||0),
+    enabled: $('#schEnabled').value==='true'
+  };
+  const mode=$('#schMode').value;
+  if(mode==='once'){ body.mode='once'; body.at=$('#schAt').value; }
+  else if(mode==='daily'){ body.mode='daily'; body.time=$('#schTime').value||'08:00'; }
+  else if(mode==='weekly'){ body.mode='weekly'; body.day=Number($('#schDay').value||1); body.time=$('#schWTime').value||'08:00'; }
+  else { body.mode='cron'; body.cron=$('#schCron').value||'30 8 * * 1-5'; }
+
+  try{
+    const r=await api('POST','/schedule/create',body);
+    $('#schCreated').textContent = 'jadwal dibuat: '+(r.id||'(ok)');
+    loadSchedules();
+  }catch(e){ $('#schCreated').textContent='gagal: '+e.message; }
+};
+
+async function loadSchedules(){
+  try{
+    const j=await api('GET','/schedules');
+    const tb=$('#schBody'); tb.innerHTML='';
+    (j.schedules||[]).forEach(s=>{
+      const tr=document.createElement('tr');
+      const progress = `${s.statsSent||0}/${s.statsTotal||0} · last: ${s.lastDoneAt?fmtDT(s.lastDoneAt):'-'}`;
+      tr.innerHTML=`
+        <td>${s.name||'-'}</td>
+        <td><span class="badge ${s.status==='running'?'warn':(s.status==='waiting'?'ok':'mute')}">${s.status||'-'}</span></td>
+        <td>${progress}</td>
+        <td>${s.lastDoneAt?fmtDT(s.lastDoneAt):'-'}</td>
+        <td>${s.next?fmtDT(s.next):'-'}</td>
+        <td class="kv">
+          <button class="btn" data-act="run" data-id="${s.id}">Run now</button>
+          ${s.enabled?`<button class="btn warn" data-act="pause" data-id="${s.id}">Pause</button>`:`<button class="btn ok" data-act="resume" data-id="${s.id}">Resume</button>`}
+          <button class="btn" data-act="edit" data-id="${s.id}">Edit</button>
+          <button class="btn err" data-act="del" data-id="${s.id}">Hapus</button>
+        </td>`;
+      tb.appendChild(tr);
+    });
+  }catch(e){ toast('Gagal muat daftar'); }
+}
+function fmtDT(ts){const d=new Date(ts); return d.toLocaleString(); }
+$('#btnReloadSch').onclick=loadSchedules; loadSchedules();
+
+$('#schBody').addEventListener('click',async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const id=b.dataset.id, act=b.dataset.act;
+  try{
+    if(act==='run') await api('POST',`/schedule/${id}/run-now`);
+    else if(act==='pause') await api('POST',`/schedule/${id}/pause`);
+    else if(act==='resume') await api('POST',`/schedule/${id}/resume`);
+    else if(act==='del'){
+      if(!confirm('Hapus jadwal?')) return;
+      await fetch(base()+`/schedules/${id}`,{method:'DELETE'});
+    } else if(act==='edit'){
+      const cur=await api('GET',`/schedules/${id}`);
+      const nv=prompt('Ubah nama (kosong = tidak diubah):', cur.schedule.name||'');
+      const body={}; if(nv!==null && nv!=='') body.name=nv;
+      const en=confirm('Enable jadwal ini? OK=Ya, Cancel=Tidak'); body.enabled=en;
+      await fetch(base()+`/schedules/${id}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    }
+  }catch(e){ alert('Aksi gagal: '+e.message); }
+  loadSchedules();
+});
+
+/* auto refresh daftar schedule */
+let refreshTimer=null;
+$('#autoRefresh').addEventListener('change',()=>{
+  const v=$('#autoRefresh').value;
+  if(refreshTimer){ clearInterval(refreshTimer); refreshTimer=null; }
+  if(v!=='off'){ refreshTimer=setInterval(loadSchedules, Number(v)*1000); }
+});
+
+/* tabs init (redundan aman) */
+(function tabInit(){
+  $$('.tab').forEach(t=>t.addEventListener('click',()=>{
+    $$('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active');
+    $$('.section').forEach(s=>s.classList.remove('active')); $('#'+t.dataset.tab).classList.add('active');
+  }));
+})();
+</script>
+</body>
+</html>
